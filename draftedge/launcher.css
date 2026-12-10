@@ -1,0 +1,76 @@
+/* Draft Edge colours, from tokens.css in the Draft Edge repo: --bg, --panel, --line, --ink, --muted, --accent. */
+:root {
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --border: #e2e4e9;
+  --fg: #182033;
+  --muted: #616b7f;
+  --accent-bg: #4f46c8;
+  --accent-fg: #ffffff;
+  --error: #B42318;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111522;
+    --surface: #1a2030;
+    --border: #30394b;
+    --fg: #f2f4f8;
+    --muted: #a8b0c0;
+    --accent-bg: #a99cff;
+    --accent-fg: #111522;
+    --error: #F97066;
+  }
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+main {
+  width: 100%;
+  max-width: 440px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 32px;
+}
+header { display: flex; align-items: center; gap: 14px; margin-bottom: 20px; }
+header img { border-radius: 12px; }
+h1 { margin: 0; font-size: 1.75rem; font-weight: 800; letter-spacing: -0.03em; }
+.lead { margin: 0 0 8px; font-size: 1.05rem; }
+.lead strong { word-break: break-all; }
+.muted { margin: 0 0 20px; color: var(--muted); font-size: 0.9rem; }
+label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; }
+input {
+  width: 100%;
+  font: inherit;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+}
+input:focus-visible, .button:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.error { color: var(--error); font-size: 0.9rem; margin: 8px 0 0; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+.button {
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+  text-decoration: none;
+}
+.button.primary { background: var(--accent-bg); color: var(--accent-fg); border-color: var(--accent-bg); }
+[hidden] { display: none !important; }

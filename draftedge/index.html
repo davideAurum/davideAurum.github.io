@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="robots" content="noindex" />
+    <meta name="theme-color" content="#111522" />
+    <title>Draft Edge</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="/draftedge/icon-32.png" />
+    <link rel="apple-touch-icon" href="/draftedge/icon-128.png" />
+    <link rel="manifest" href="/draftedge/manifest.webmanifest" />
+    <link rel="stylesheet" href="/draftedge/launcher.css" />
+    <script type="module" src="/draftedge/launcher.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/draftedge/icon-128.png" alt="" width="56" height="56" />
+        <h1>Draft Edge</h1>
+      </header>
+
+      <!-- Shown while forwarding to a saved address. -->
+      <section id="opening" hidden>
+        <p class="lead">Opening Draft Edge at <strong id="opening-host"></strong>…</p>
+        <p class="muted">If nothing happens, this device may not be connected to the network the host is on.</p>
+        <div class="actions">
+          <a id="open-link" class="button primary" href="#">Open Draft Edge</a>
+          <button type="button" id="change" class="button">Change address</button>
+        </div>
+      </section>
+
+      <!-- Shown the first time on a device, or when changing the address. -->
+      <section id="setup" hidden>
+        <p class="lead">Enter the address of the computer that runs Draft Edge.</p>
+        <p class="muted">It is saved in this browser only. This page never sends it anywhere and works on every device you set up the same way.</p>
+        <form id="form" novalidate>
+          <label for="host">Host address</label>
+          <input id="host" name="host" type="url" inputmode="url" autocomplete="url" spellcheck="false"
+                 placeholder="https://my-pc.my-tailnet.ts.net:8173" required />
+          <p id="error" class="error" role="alert" hidden></p>
+          <div class="actions">
+            <button type="submit" class="button primary">Save and open</button>
+            <button type="button" id="forget" class="button" hidden>Forget address</button>
+          </div>
+        </form>
+      </section>
+    </main>
+  </body>
+</html>

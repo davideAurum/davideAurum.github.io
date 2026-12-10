@@ -1,0 +1,12 @@
+{
+  "name": "Draft Edge",
+  "short_name": "Draft Edge",
+  "start_url": "/draftedge/",
+  "scope": "/draftedge/",
+  "display": "browser",
+  "background_color": "#111522",
+  "theme_color": "#111522",
+  "icons": [
+    { "src": "/draftedge/icon-128.png", "sizes": "128x128", "type": "image/png", "purpose": "any" }
+  ]
+}
