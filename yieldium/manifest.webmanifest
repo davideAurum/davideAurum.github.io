@@ -1,0 +1,12 @@
+{
+  "name": "Yieldium",
+  "short_name": "Yieldium",
+  "start_url": "/yieldium/",
+  "scope": "/yieldium/",
+  "display": "browser",
+  "background_color": "#0E1013",
+  "theme_color": "#0E1013",
+  "icons": [
+    { "src": "/yieldium/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
