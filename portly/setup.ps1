@@ -16,7 +16,9 @@
     3. With -PagesUrl: saves the Pages site's address as the user environment variable
        PORTLY_PAGES_URL (or removes it with -PagesUrl off) before Portly is started. With
        -RemoteOrigin: saves the address your other PCs use (through a reverse proxy on this PC,
-       docs\setup\other-pcs.md) as PORTLY_REMOTE_ORIGIN (or removes it with -RemoteOrigin off).
+       docs\setup\other-pcs.md) as PORTLY_REMOTE_ORIGIN (or removes it with -RemoteOrigin off). With
+       -RemoteLogin: saves your Tailscale login as PORTLY_REMOTE_LOGIN, so your own devices connect
+       without approval (or removes it with -RemoteLogin off).
     4. npm ci (exactly the locked dependencies; install scripts stay disabled by .npmrc).
     5. npm run build (web\dist, the page the server serves).
     6. scripts\install-autostart.ps1: the Portly Server scheduled task and the native host the
@@ -58,6 +60,15 @@
     Without -RemoteOrigin the variable is left as it is (unset on a new PC: Portly listens on this
     PC only). On an installed PC add -Trigger Logon when you use Logon mode: the task is replaced.
 
+.PARAMETER RemoteLogin
+    Your Tailscale login, for example you@example.com (Tailscale sign-in, docs\setup\other-pcs.md).
+    Saved as the user environment variable PORTLY_REMOTE_LOGIN before Portly is started: a device
+    that asks to connect through Tailscale Serve while signed in to Tailscale as you is approved by
+    itself and shows as "Signed in with Tailscale" in Settings -> Devices. Needs the address other
+    PCs use (-RemoteOrigin, or PORTLY_REMOTE_ORIGIN already set). 'off' removes the variable, and
+    so does -RemoteOrigin off. Without -RemoteLogin the variable is left as it is (unset on a new PC:
+    every device waits for approval).
+
 .PARAMETER Trigger
     Passed to install-autostart.ps1: Browser (default; the extension starts Portly) or Logon.
 
@@ -86,6 +97,9 @@
 
 .EXAMPLE
     powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1 -RemoteOrigin https://pc.tailnet.ts.net
+
+.EXAMPLE
+    powershell -NoProfile -ExecutionPolicy Bypass -File .\scripts\setup.ps1 -RemoteOrigin https://pc.tailnet.ts.net -RemoteLogin you@example.com
 #>
 #Requires -Version 5.1
 [CmdletBinding()]
@@ -95,6 +109,7 @@ param(
     [string]$Branch = 'main',
     [string]$PagesUrl,
     [string]$RemoteOrigin,
+    [string]$RemoteLogin,
     [ValidateSet('Browser', 'Logon')][string]$Trigger = 'Browser',
     [switch]$SkipAutostart,
     [switch]$SkipCli,
@@ -448,9 +463,9 @@ function Set-SetupRemoteOrigin {
     $prefix = if ($DryRun) { '[dry run] ' } else { '' }
     $name = 'PORTLY_REMOTE_ORIGIN'
     if (Test-SetupRemoteOff) {
-        # The port only means something with the origin (the server refuses it alone): both go.
-        Write-SetupStep "${prefix}Other PCs off: removing the user environment variables $name and PORTLY_REMOTE_PORT"
-        foreach ($each in @($name, 'PORTLY_REMOTE_PORT')) {
+        # The port and the login only mean something with the origin (the server refuses them alone): all go.
+        Write-SetupStep "${prefix}Other PCs off: removing the user environment variables $name, PORTLY_REMOTE_PORT and PORTLY_REMOTE_LOGIN"
+        foreach ($each in @($name, 'PORTLY_REMOTE_PORT', 'PORTLY_REMOTE_LOGIN')) {
             if (-not $DryRun) {
                 [System.Environment]::SetEnvironmentVariable($each, $null, 'User')
                 Remove-Item -LiteralPath "Env:$each" -ErrorAction SilentlyContinue
@@ -469,6 +484,54 @@ function Set-SetupRemoteOrigin {
         Set-Item -LiteralPath "Env:$name" -Value $origin
     }
     Write-SetupInfo 'The reverse proxy must forward to the port after Portly''s own (5758 by default: tailscale serve --bg 5758); approve each PC in Settings -> Devices (docs\setup\other-pcs.md).'
+}
+
+function Test-SetupRemoteLoginOff { return "$RemoteLogin".Trim() -eq 'off' }
+
+# The -RemoteLogin value checked by the rules server/src/config.ts applies to PORTLY_REMOTE_LOGIN
+# (one Tailscale login like you@example.com), lower case. Never echoed back: it is a user name.
+function ConvertTo-SetupRemoteLogin {
+    param([Parameter(Mandatory)][string]$Value)
+    $text = $Value.Trim()
+    if ($text.Length -gt 254 -or $text -notmatch '^[^\s@]+@[^\s@]+$') {
+        throw "-RemoteLogin must be your Tailscale login, like you@example.com, or 'off'."
+    }
+    return $text.ToLowerInvariant()
+}
+
+# -RemoteLogin needs the address other PCs use: the server refuses PORTLY_REMOTE_LOGIN without
+# PORTLY_REMOTE_ORIGIN and would not start. Checked before anything is saved or downloaded.
+function Assert-SetupRemoteLogin {
+    if ([string]::IsNullOrWhiteSpace($RemoteLogin) -or (Test-SetupRemoteLoginOff)) { return }
+    $null = ConvertTo-SetupRemoteLogin -Value $RemoteLogin
+    $origin = if (-not [string]::IsNullOrWhiteSpace($RemoteOrigin)) { $RemoteOrigin } else { [System.Environment]::GetEnvironmentVariable('PORTLY_REMOTE_ORIGIN', 'User') }
+    if ([string]::IsNullOrWhiteSpace($origin) -or "$origin".Trim() -eq 'off') {
+        throw '-RemoteLogin needs the address other PCs use: add -RemoteOrigin https://<pc>.<tailnet>.ts.net.'
+    }
+}
+
+# -RemoteLogin: saves the login as the user environment variable PORTLY_REMOTE_LOGIN ('off'
+# removes it), and in this process too, so install-autostart.ps1 starts the server with it.
+function Set-SetupRemoteLogin {
+    if ([string]::IsNullOrWhiteSpace($RemoteLogin)) { return }
+    $prefix = if ($DryRun) { '[dry run] ' } else { '' }
+    $name = 'PORTLY_REMOTE_LOGIN'
+    if (Test-SetupRemoteLoginOff) {
+        Write-SetupStep "${prefix}Tailscale sign-in off: removing the user environment variable $name"
+        if (-not $DryRun) {
+            [System.Environment]::SetEnvironmentVariable($name, $null, 'User')
+            Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue
+        }
+        Write-SetupInfo 'New devices wait for approval in Settings -> Devices again; devices already connected stay.'
+        return
+    }
+    $login = ConvertTo-SetupRemoteLogin -Value $RemoteLogin
+    Write-SetupStep "${prefix}Tailscale sign-in: setting the user environment variable $name to your Tailscale login"
+    if (-not $DryRun) {
+        [System.Environment]::SetEnvironmentVariable($name, $login, 'User')
+        Set-Item -LiteralPath "Env:$name" -Value $login
+    }
+    Write-SetupInfo 'Devices signed in to Tailscale as you connect without approval (only through Tailscale Serve); they show as "Signed in with Tailscale" in Settings -> Devices.'
 }
 
 function Test-SetupCheckout {
@@ -511,6 +574,7 @@ function Invoke-SetupFromClone {
     # A mistyped -PagesUrl or -RemoteOrigin fails now, before anything is downloaded.
     if (-not [string]::IsNullOrWhiteSpace($PagesUrl) -and -not (Test-SetupPagesOff)) { $null = ConvertTo-SetupPagesUrl -Value $PagesUrl }
     if (-not [string]::IsNullOrWhiteSpace($RemoteOrigin) -and -not (Test-SetupRemoteOff)) { $null = ConvertTo-SetupRemoteOrigin -Value $RemoteOrigin }
+    Assert-SetupRemoteLogin
     Install-SetupGit
     if (Test-SetupCheckout -Path $target) {
         $targetSetup = Join-Path $target 'scripts\setup.ps1'
@@ -519,6 +583,9 @@ function Invoke-SetupFromClone {
         }
         if (-not [string]::IsNullOrWhiteSpace($RemoteOrigin) -and -not (Select-String -LiteralPath $targetSetup -Pattern '\$RemoteOrigin' -Quiet)) {
             throw "The checkout in $target is older than this script and does not know -RemoteOrigin. Update it (git -C ""$target"" pull) and run this again."
+        }
+        if (-not [string]::IsNullOrWhiteSpace($RemoteLogin) -and -not (Select-String -LiteralPath $targetSetup -Pattern '\$RemoteLogin' -Quiet)) {
+            throw "The checkout in $target is older than this script and does not know -RemoteLogin. Update it (git -C ""$target"" pull) and run this again."
         }
         Write-SetupOk "Found an existing checkout in $target. Setup uses its code as it is and does not update it."
         $commit = Get-SetupCheckoutCommit -Path $target
@@ -542,6 +609,7 @@ function Invoke-SetupFromClone {
     $arguments = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $target 'scripts\setup.ps1'), '-Trigger', $Trigger)
     if (-not [string]::IsNullOrWhiteSpace($PagesUrl)) { $arguments += @('-PagesUrl', $PagesUrl.Trim()) }
     if (-not [string]::IsNullOrWhiteSpace($RemoteOrigin)) { $arguments += @('-RemoteOrigin', $RemoteOrigin.Trim()) }
+    if (-not [string]::IsNullOrWhiteSpace($RemoteLogin)) { $arguments += @('-RemoteLogin', $RemoteLogin.Trim()) }
     foreach ($name in @('SkipAutostart', 'SkipCli', 'NoBrowser', 'DryRun')) {
         if ((Get-Variable -Name $name -ValueOnly).IsPresent) { $arguments += "-$name" }
     }
@@ -592,11 +660,13 @@ function Invoke-SetupHere {
     }
     $prefix = if ($DryRun) { '[dry run] ' } else { '' }
     Write-SetupStep "${prefix}Setting up Portly in $RepoRoot"
-    # Both checked before either is saved: a mistyped second option must not leave the first behind.
+    # All checked before any is saved: a mistyped later option must not leave an earlier one behind.
     if (-not [string]::IsNullOrWhiteSpace($PagesUrl) -and -not (Test-SetupPagesOff)) { $null = ConvertTo-SetupPagesUrl -Value $PagesUrl }
     if (-not [string]::IsNullOrWhiteSpace($RemoteOrigin) -and -not (Test-SetupRemoteOff)) { $null = ConvertTo-SetupRemoteOrigin -Value $RemoteOrigin }
+    Assert-SetupRemoteLogin
     Set-SetupPagesUrl
     Set-SetupRemoteOrigin
+    Set-SetupRemoteLogin
     Install-SetupNode
     $npm = if ($DryRun) { $null } else { (Get-SetupCommand 'npm.cmd').Source }
 
